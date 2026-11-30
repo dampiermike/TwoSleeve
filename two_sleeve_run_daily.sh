@@ -13,7 +13,7 @@ set -o pipefail
 cd "$(dirname "$0")"
 
 # Load credentials (EODHD_API_TOKEN, GOOGLE_EMAIL/APP_PASSWORD,
-# PHOENIX_SMS_NUMBERS) if a profile defines them.
+# TWO_SLEEVE_SMS_NUMBERS) if a profile defines them.
 [ -f "$HOME/.bash_profile" ] && source "$HOME/.bash_profile"
 
 # Pick an interpreter: project venv if present, else system python3.
@@ -87,13 +87,23 @@ if [ "$run_ok" -eq 1 ]; then
             else
                 echo "Committed: $($GIT log -1 --oneline)"
 
+                # Authenticate with GIT_TOKEN (from ~/.bash_profile), like the Nitro
+                # runner — plain `origin` has no headless credential and fails with
+                # "could not read Username". Git redacts the token from its output.
+                if [ -n "$GIT_TOKEN" ] && [ -n "$GOOGLE_EMAIL" ]; then
+                    REMOTE="https://${GOOGLE_EMAIL//@/%40}:${GIT_TOKEN}@github.com/dampiermike/TwoSleeve.git"
+                else
+                    echo "WARNING: GIT_TOKEN/GOOGLE_EMAIL not set — falling back to origin."
+                    REMOTE="origin"
+                fi
+
                 # Sync with origin before pushing. On conflict, abort cleanly and
                 # leave the commit local rather than leaving a half-rebased tree.
-                if ! $GIT pull --rebase --autostash origin main; then
+                if ! $GIT pull --rebase --autostash "$REMOTE" main; then
                     $GIT rebase --abort 2>/dev/null
                     echo "WARNING: rebase onto origin/main failed (conflict?)."
                     echo "         Commit is local only — reconcile by hand."
-                elif $GIT push origin HEAD:main; then
+                elif $GIT push "$REMOTE" HEAD:main; then
                     echo "Pushed to origin/main."
                 else
                     echo "WARNING: push failed — commit is local only."

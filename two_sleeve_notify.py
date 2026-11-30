@@ -5,7 +5,7 @@
 
   Sends the daily-run result two ways:
     • email    — the full signal report (or a failure tail) to GOOGLE_EMAIL
-    • iMessage — a short summary to every number in PHOENIX_SMS_NUMBERS
+    • iMessage — a short summary to every number in TWO_SLEEVE_SMS_NUMBERS
 
   Invoked by two_sleeve_run_daily.sh:
       python3 two_sleeve_notify.py ok   logs/daily-YYYY-MM-DD_HHMMSS.log
@@ -16,8 +16,9 @@
 
   Credentials (from ~/.bash_profile, sourced by the runner):
       GOOGLE_EMAIL, GOOGLE_APP_PASSWORD   — Gmail SMTP
-      PHOENIX_SMS_NUMBERS                 — comma-separated, e.g. +1225...,+1303...
-      PHOENIX_SMS_FORCE                   — numbers to send as green-bubble SMS
+      TWO_SLEEVE_SMS_NUMBERS              — comma-separated, e.g. +1225...,+1303...
+                                            (default: +12256144680)
+      TWO_SLEEVE_SMS_FORCE                — numbers to send as green-bubble SMS
                                             instead of iMessage (optional)
 ═══════════════════════════════════════════════════════════════════════════════
 """
@@ -32,8 +33,9 @@ from email.mime.text import MIMEText
 
 GMAIL_USER  = os.environ.get("GOOGLE_EMAIL", "")
 GMAIL_PASS  = os.environ.get("GOOGLE_APP_PASSWORD", "")
-SMS_NUMBERS = [n.strip() for n in os.environ.get("PHOENIX_SMS_NUMBERS", "").split(",") if n.strip()]
-SMS_FORCE   = {n.strip() for n in os.environ.get("PHOENIX_SMS_FORCE", "").split(",") if n.strip()}
+# Own variables, not PHOENIX_*: setting those would also switch on Phoenix's texts.
+SMS_NUMBERS = [n.strip() for n in os.environ.get("TWO_SLEEVE_SMS_NUMBERS", "+12256144680").split(",") if n.strip()]
+SMS_FORCE   = {n.strip() for n in os.environ.get("TWO_SLEEVE_SMS_FORCE", "").split(",") if n.strip()}
 
 
 def extract_report(log_text: str) -> str:
@@ -163,7 +165,7 @@ def main() -> int:
     if SMS_NUMBERS:
         send_imessage(SMS_NUMBERS, sms)
     else:
-        print("notify: PHOENIX_SMS_NUMBERS empty — skipping iMessage", file=sys.stderr)
+        print("notify: TWO_SLEEVE_SMS_NUMBERS empty — skipping iMessage", file=sys.stderr)
 
     return 0
 
