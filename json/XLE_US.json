@@ -63214,5 +63214,14 @@
     "close": 62.91,
     "adjusted_close": 62.91,
     "volume": 22792822
+  },
+  {
+    "date": "2026-12-07",
+    "open": 63.24,
+    "high": 63.635,
+    "low": 62.45,
+    "close": 62.49,
+    "adjusted_close": 62.49,
+    "volume": 24272392
   }
 ]
