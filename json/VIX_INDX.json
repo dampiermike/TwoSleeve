@@ -63588,9 +63588,18 @@
     "date": "2026-12-08",
     "open": 22.39,
     "high": 23.66,
-    "low": 21.76,
-    "close": 21.82,
-    "adjusted_close": 21.82,
+    "low": 21.4,
+    "close": 21.83,
+    "adjusted_close": 21.83,
+    "volume": 0
+  },
+  {
+    "date": "2026-12-09",
+    "open": 22.71,
+    "high": 23.1,
+    "low": 20.61,
+    "close": 21.39,
+    "adjusted_close": 21.39,
     "volume": 0
   }
 ]
