@@ -63596,10 +63596,19 @@
   {
     "date": "2026-12-09",
     "open": 22.71,
-    "high": 23.1,
-    "low": 20.61,
-    "close": 21.39,
-    "adjusted_close": 21.39,
+    "high": 23.33,
+    "low": 20.47,
+    "close": 20.73,
+    "adjusted_close": 20.73,
+    "volume": 0
+  },
+  {
+    "date": "2026-12-10",
+    "open": 21.7,
+    "high": 26.53,
+    "low": 19.89,
+    "close": 25.87,
+    "adjusted_close": 25.87,
     "volume": 0
   }
 ]
