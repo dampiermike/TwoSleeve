@@ -63177,8 +63177,8 @@
     "high": 230.8,
     "low": 224.43,
     "close": 226.57,
-    "adjusted_close": 226.57,
-    "volume": 2238200
+    "adjusted_close": 216.7196,
+    "volume": 2238163
   },
   {
     "date": "2026-12-08",
@@ -63186,8 +63186,8 @@
     "high": 230.83,
     "low": 224.78,
     "close": 229.52,
-    "adjusted_close": 229.52,
-    "volume": 1836500
+    "adjusted_close": 219.5414,
+    "volume": 1836463
   },
   {
     "date": "2026-12-09",
@@ -63195,7 +63195,16 @@
     "high": 232.53,
     "low": 220.09,
     "close": 229.69,
-    "adjusted_close": 229.69,
-    "volume": 3388874
+    "adjusted_close": 219.704,
+    "volume": 3389449
+  },
+  {
+    "date": "2026-12-10",
+    "open": 213.39,
+    "high": 220.572,
+    "low": 198.825,
+    "close": 199.53,
+    "adjusted_close": 199.53,
+    "volume": 5123782
   }
 ]
