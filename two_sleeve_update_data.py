@@ -66,7 +66,12 @@ SYMBOLS = [
 SPLICED = {"TQQQ.US", "SPXL.US", "GLD.US", "BIL.US", "TLT.US"}
 
 TOKEN   = os.environ.get("EODHD_API_TOKEN")
-TIMEOUT = 60.0
+# (connect, read) timeouts. EODHD intermittently drops connections outright
+# (12/14, 12/15: one symbol in ~5 never connects), so fail a dead connect fast
+# and retry rather than burning 60 s on it.
+TIMEOUT = (15.0, 60.0)
+FETCH_TRIES = 4             # attempts per symbol (added 2026-12-15)
+FETCH_BACKOFF = [5, 15, 30] # seconds to wait before attempts 2, 3, 4
 SLEEP   = 0.4          # politeness pause between requests
 REFRESH_TAIL = 3       # also re-fetch this many trailing bars (catch revisions)
 
@@ -85,10 +90,23 @@ def fetch_history(symbol, start, end, token):
         f"&d={end.month-1}&e={end.day}&f={end.year}"
         f"&g=d&api_token={token}&fmt=json"
     )
-    resp = requests.get(url, timeout=TIMEOUT)
-    resp.raise_for_status()
-    data = resp.json()
-    return data if isinstance(data, list) else []
+    for attempt in range(1, FETCH_TRIES + 1):
+        try:
+            resp = requests.get(url, timeout=TIMEOUT)
+            resp.raise_for_status()
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except requests.RequestException as exc:
+            # Retry connection problems and 5xx/429; a 4xx (bad symbol/token)
+            # won't fix itself, so raise it straight away.
+            code = getattr(getattr(exc, "response", None), "status_code", None)
+            retryable = code is None or code >= 500 or code == 429
+            if not retryable or attempt == FETCH_TRIES:
+                raise
+            wait = FETCH_BACKOFF[min(attempt - 1, len(FETCH_BACKOFF) - 1)]
+            print(f"  {symbol:<9} attempt {attempt}/{FETCH_TRIES} failed "
+                  f"({type(exc).__name__}) — retrying in {wait}s", flush=True)
+            time.sleep(wait)
 
 
 def update_symbol(symbol, end_date):

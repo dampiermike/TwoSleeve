@@ -4,22 +4,29 @@
   TwoSleeves Optimized  —  Daily Notifier
 
   Sends the daily-run result two ways:
-    • email    — the full signal report (or a failure tail) to GOOGLE_EMAIL
-    • iMessage — a short summary to every number in TWO_SLEEVE_SMS_NUMBERS
+    • email    — the full signal report (or a failure tail) to TWOSLEEVE_TO_EMAIL
+    • iMessage — a short summary to every number in TWOSLEEVE_SMS_NUMBERS
 
   Invoked by two_sleeve_run_daily.sh:
       python3 two_sleeve_notify.py ok   logs/daily-YYYY-MM-DD_HHMMSS.log
       python3 two_sleeve_notify.py fail logs/daily-YYYY-MM-DD_HHMMSS.log
+      python3 two_sleeve_notify.py start logs/daily-YYYY-MM-DD_HHMMSS.log "<body>"
+
+  start → email only ("started" notice, like Phoenix); ok → email + text;
+  fail  → email + text (sent once, after every retry attempt has failed).
 
   Best-effort: any send failure is logged to stderr but never raises, so a
   notification problem can't fail the daily run.
 
   Credentials (from ~/.bash_profile, sourced by the runner):
       GOOGLE_EMAIL, GOOGLE_APP_PASSWORD   — Gmail SMTP
-      TWO_SLEEVE_SMS_NUMBERS              — comma-separated, e.g. +1225...,+1303...
-                                            (default: +12256144680)
-      TWO_SLEEVE_SMS_FORCE                — numbers to send as green-bubble SMS
+      TWOSLEEVE_TO_EMAIL                  — comma-separated; defaults to sender only
+      TWOSLEEVE_SMS_NUMBERS               — comma-separated, e.g. +1225...,+1303...
+      TWOSLEEVE_SMS_FORCE                 — numbers to send as green-bubble SMS
                                             instead of iMessage (optional)
+
+  The two TWOSLEEVE_SMS_* vars fall back to their PHOENIX_* equivalents when
+  unset, so this notifier keeps working if only the Phoenix vars are exported.
 ═══════════════════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -28,14 +35,20 @@ import os
 import smtplib
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime
 from email.mime.text import MIMEText
 
 GMAIL_USER  = os.environ.get("GOOGLE_EMAIL", "")
 GMAIL_PASS  = os.environ.get("GOOGLE_APP_PASSWORD", "")
-# Own variables, not PHOENIX_*: setting those would also switch on Phoenix's texts.
-SMS_NUMBERS = [n.strip() for n in os.environ.get("TWO_SLEEVE_SMS_NUMBERS", "+12256144680").split(",") if n.strip()]
-SMS_FORCE   = {n.strip() for n in os.environ.get("TWO_SLEEVE_SMS_FORCE", "").split(",") if n.strip()}
+
+# TwoSleeves keeps its own recipient lists so they can diverge from Phoenix's.
+# Each falls back to the Phoenix variable, then to sender-only / empty, so an
+# unset TWOSLEEVE_* var reproduces the previous behaviour exactly.
+TO_EMAIL    = [e.strip() for e in os.environ.get("TWOSLEEVE_TO_EMAIL", GMAIL_USER).split(",") if e.strip()]
+SMS_NUMBERS = [n.strip() for n in os.environ.get("TWOSLEEVE_SMS_NUMBERS",
+                                                 os.environ.get("PHOENIX_SMS_NUMBERS", "")).split(",") if n.strip()]
+SMS_FORCE   = {n.strip() for n in os.environ.get("TWOSLEEVE_SMS_FORCE",
+                                                 os.environ.get("PHOENIX_SMS_FORCE", "")).split(",") if n.strip()}
 
 
 def extract_report(log_text: str) -> str:
@@ -44,9 +57,11 @@ def extract_report(log_text: str) -> str:
     Spans Step 2 (the live v1.3 signal) through Step 2b (the v1.2 reference
     section), so the email carries both.
     """
+    # rsplit: with retries the log can hold several attempts; the report is
+    # the LAST Step 2 (the attempt that succeeded).
     marker, end = "── Step 2: daily signal ──", "── Done"
     if marker in log_text:
-        body = log_text.split(marker, 1)[1]
+        body = log_text.rsplit(marker, 1)[1]
         if end in body:
             body = body.split(end, 1)[0]
         return body.strip("\n")
@@ -97,15 +112,16 @@ def send_email(subject: str, body: str) -> None:
         print("notify: GOOGLE_EMAIL/GOOGLE_APP_PASSWORD not set — skipping email",
               file=sys.stderr)
         return
+    recipients = TO_EMAIL or [GMAIL_USER]
     msg = MIMEText(body)
     msg["Subject"] = subject
     msg["From"] = GMAIL_USER
-    msg["To"] = GMAIL_USER
+    msg["To"] = ", ".join(recipients)
     try:
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as s:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=60) as s:
             s.login(GMAIL_USER, GMAIL_PASS)
-            s.sendmail(GMAIL_USER, [GMAIL_USER], msg.as_string())
-        print(f"notify: email sent → {GMAIL_USER}")
+            s.sendmail(GMAIL_USER, recipients, msg.as_string())
+        print(f"notify: email sent → {', '.join(recipients)}")
     except Exception as e:
         print(f"notify: email failed — {e}", file=sys.stderr)
 
@@ -127,7 +143,7 @@ end run
 '''
         try:
             subprocess.run(["osascript", "-e", script, body],
-                           check=True, capture_output=True)
+                           check=True, capture_output=True, timeout=30)
             print(f"notify: iMessage sent → {num} ({service})")
         except subprocess.CalledProcessError as e:
             print(f"notify: iMessage to {num} failed — {e.stderr.decode().strip()}",
@@ -137,12 +153,18 @@ end run
 
 
 def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] not in ("ok", "fail"):
-        print("usage: two_sleeve_notify.py <ok|fail> <logfile>", file=sys.stderr)
+    if len(sys.argv) not in (3, 4) or sys.argv[1] not in ("ok", "fail", "start"):
+        print("usage: two_sleeve_notify.py <ok|fail|start> <logfile> [start-body]",
+              file=sys.stderr)
         return 2
 
     status, log_path = sys.argv[1], sys.argv[2]
     today = date.today().isoformat()
+
+    if status == "start":
+        body = sys.argv[3] if len(sys.argv) == 4 else f"Log: {log_path}"
+        send_email(f"▶️ TwoSleeves daily started — {datetime.now():%a %m/%d %H:%M}", body)
+        return 0
 
     try:
         with open(log_path, "r", encoding="utf-8", errors="replace") as f:
@@ -165,7 +187,7 @@ def main() -> int:
     if SMS_NUMBERS:
         send_imessage(SMS_NUMBERS, sms)
     else:
-        print("notify: TWO_SLEEVE_SMS_NUMBERS empty — skipping iMessage", file=sys.stderr)
+        print("notify: PHOENIX_SMS_NUMBERS empty — skipping iMessage", file=sys.stderr)
 
     return 0
 
