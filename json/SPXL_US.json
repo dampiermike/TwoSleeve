@@ -63299,11 +63299,20 @@
   },
   {
     "date": "2026-12-28",
-    "open": 228.765,
-    "high": 231.123,
+    "open": 228.77,
+    "high": 231.12,
     "low": 227.06,
-    "close": 230.76,
-    "adjusted_close": 230.76,
-    "volume": 1327077
+    "close": 230.83,
+    "adjusted_close": 230.83,
+    "volume": 1319600
+  },
+  {
+    "date": "2026-12-29",
+    "open": 229.29,
+    "high": 230.27,
+    "low": 226.4,
+    "close": 227.86,
+    "adjusted_close": 227.86,
+    "volume": 1371211
   }
 ]
